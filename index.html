@@ -237,7 +237,7 @@
 <button class="bgm-fab" id="bgmBtn" aria-label="背景音乐">
   <span class="note">♪</span>
 </button>
-<audio id="bgm" loop preload="auto" src="https://aka.doubaocdn.com/s/oFq528n8yz"></audio>
+<audio id="bgm" loop preload="auto" src="bgm.mp3"></audio>
 
 <script>
   /* ---------- 背景音乐 ---------- */
@@ -245,17 +245,48 @@
   const bgmBtn = document.getElementById('bgmBtn');
   let bgmOn = false;
 
+  function setBgmOn(on){
+    bgmOn = on;
+    bgmBtn.classList.toggle('playing', on);
+  }
   function playBgm(){
-    bgm.play().then(()=>{
-      bgmOn = true;
-      bgmBtn.classList.add('playing');
-    }).catch(()=>{ bgmOn = false; });
+    if(!bgm) return;
+    let p = bgm.play();
+    if(p && typeof p.then === 'function'){
+      p.then(()=> setBgmOn(true)).catch(()=> setBgmOn(false));
+    } else {
+      setBgmOn(true);
+    }
   }
   function toggleBgm(){
-    if(bgmOn){ bgm.pause(); bgmOn=false; bgmBtn.classList.remove('playing'); }
-    else{ bgm.play(); bgmOn=true; bgmBtn.classList.add('playing'); }
+    if(bgmOn){ bgm.pause(); setBgmOn(false); }
+    else { playBgm(); }
   }
-  bgmBtn.addEventListener('click', toggleBgm);
+  bgmBtn.addEventListener('click', function(e){ e.stopPropagation(); toggleBgm(); });
+
+  // 微信内置浏览器：WeixinJSBridgeReady 后再允许播放
+  if(window.WeixinJSBridge){
+    document.addEventListener('WeixinJSBridgeReady', function(){
+      if(document.getElementById('cover').classList.contains('hide')) playBgm();
+    }, false);
+  }
+  // iOS Safari / 部分安卓：首次触摸时静音播放一次以解锁音频，规避自动播放限制
+  let unlocked = false;
+  function unlockAudio(){
+    if(unlocked) return;
+    unlocked = true;
+    try {
+      bgm.muted = true;
+      let p = bgm.play();
+      if(p && typeof p.then === 'function'){
+        p.then(()=>{ bgm.pause(); bgm.currentTime = 0; bgm.muted = false; }).catch(()=>{ bgm.muted = false; });
+      } else {
+        bgm.pause(); bgm.currentTime = 0; bgm.muted = false;
+      }
+    } catch(e){ bgm.muted = false; }
+  }
+  document.addEventListener('touchstart', unlockAudio, {passive:true});
+  document.addEventListener('touchend', unlockAudio, {passive:true});
 
   /* ---------- 自动滚动 ---------- */
   let scrollRunning = false;
